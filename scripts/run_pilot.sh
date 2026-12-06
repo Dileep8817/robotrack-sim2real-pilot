@@ -42,8 +42,8 @@ if [ ! -d data/alltracker/kubric_au ] || [ ! -d data/alltracker/ce64/kublong ]; 
     --revision 6a9e547d577532988445eb7eea7e059b26a2b021 --local-dir data/alltracker_tars
   mkdir -p data/alltracker
   cat data/alltracker_tars/ce64_kub_a{a,b,c} > data/alltracker_tars/ce64_kub.tar.gz
-  tar xzf data/alltracker_tars/kubric_au.tar.gz -C data/alltracker
-  tar xzf data/alltracker_tars/ce64_kub.tar.gz -C data/alltracker
+  tar xf data/alltracker_tars/kubric_au.tar.gz -C data/alltracker
+  tar xf data/alltracker_tars/ce64_kub.tar.gz -C data/alltracker
   rm -rf data/alltracker_tars
 fi
 test -d data/alltracker/kubric_au && test -d data/alltracker/ce64/kublong
