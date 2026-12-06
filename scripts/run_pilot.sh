@@ -29,6 +29,7 @@ cd "$RT"
 # 2. venv on top of Lambda's torch
 python3 -m venv --system-site-packages .venv || { sudo apt-get update && sudo apt-get install -y python3-venv && python3 -m venv --system-site-packages .venv; }
 source .venv/bin/activate
+pip install -U pip setuptools wheel
 pip install -e ".[train]"
 pip install -U "huggingface_hub[cli]"
 
