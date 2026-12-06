@@ -32,6 +32,7 @@ source .venv/bin/activate
 pip install -U pip setuptools wheel
 pip install -e ".[train]"
 pip install -U "huggingface_hub[cli]"
+pip install -U brotli zstandard
 
 # 3. Data and start weights, pinned revisions
 hf download allenai/RoboTrack-15M --repo-type dataset \
