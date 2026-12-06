@@ -1,0 +1,6 @@
+data/
+ckpt/
+runs/
+*.pth
+*.tar.gz
+.venv/
