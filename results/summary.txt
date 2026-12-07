@@ -1,0 +1,8 @@
+experiment: pilot_5050_400x8 (alltracker_kub.pth, 50/50 Kubric + RoboTrack-15M, 400 updates x 8 clips)
+RoboTrack-Bench (265 clips, no Ego-Exo4D): AJ 62.56  d_avg 76.07  OA 84.30
+train wall time: 2208 s
+s/update: 5.52
+s/clip: 0.690
+eval wall time: 3930 s
+gpu: NVIDIA A100-SXM4-40GB
+robotrack commit: a731bd9f1fe4fe742929cf14c7b58300c19899c3

@@ -1,197 +1,669 @@
+[rank 0] [00:00:35] Config:
+exp_name: pilot_5050_400x8
+exp_dir: ./runs/${exp_name}
+seed: 42
+kubric_root: data/alltracker
+robotrack15m_root: data/RoboTrack-15M
+training:
+  num_steps: 400
+  batch_size: 1
+  num_workers: 8
+  mixed_precision: true
+  precision: bf16
+  gradient_clip_norm: 1.0
+  sliding_window_len: 16
+  use_huber_loss: false
+  visible_loss_weight: 0.05
+  invisible_loss_weight: 0.01
+  deterministic_samples: true
+  loss_in_fp32: false
+  clamp_loss_probs: false
+  skip_nonfinite_batches: false
+  max_loss_threshold: null
+optimizer:
+  lr: 1.0e-05
+  weight_decay: 0.0005
+scheduler:
+  use_scheduler: true
+  pct_start: 0.05
+distributed:
+  backend: nccl
+  timeout_mins: 30
+  find_unused_parameters: false
+  gradient_as_bucket_view: false
+  bucket_cap_mb: 25
+  broadcast_buffers: true
+  virtual_world_size: 8
+cuda:
+  cudnn_deterministic: true
+  cudnn_benchmark: false
+  allow_tf32: true
+checkpoint:
+  save_dir: ${exp_dir}/checkpoints
+  save_every_n_steps: 200
+  num_checkpoints: null
+  resume_from: null
+  restore_ckpt: ckpt/alltracker_kub.pth
+  strict: false
+logging:
+  log_dir: ${exp_dir}/logs
+  log_freq: 997
+  scalar_freq: 53
+  log_ranks:
+  - 0
+  metric_window: 50
+  metric_min_size: 10
+  wandb:
+    enabled: false
+    project: robotrack
+    entity: null
+    name: ${exp_name}
+    tags: []
+    notes: null
+    group: null
+    mode: online
+    dir: ${exp_dir}
+    id: null
+    resume: allow
+model:
+  _target_: robotrack.alltracker.Net
+  seqlen: 16
+  dim: 128
+  hdim: 128
+  use_attn: true
+  use_mixer: false
+  use_conv: false
+  use_convb: false
+  use_basicencoder: false
+  no_space: false
+  no_time: false
+  use_sinmotion: false
+  use_relmotion: false
+  use_sinrelmotion: false
+  use_feats8: false
+  no_split: false
+  no_ctx: false
+  full_split: false
+  num_blocks: 3
+  corr_radius: 4
+  corr_levels: 5
+  init_weights: true
+data:
+  groups:
+  - name: kubric_long
+    ratio: 1.0
+    inference_iters: 3
+    num_workers: 6
+    dataset:
+      _target_: robotrack.training.datasets.kubric.KubricMovifDataset
+      data_root: ${kubric_root}/ce64/kublong
+      crop_size:
+      - 256
+      - 384
+      seq_len: 56
+      traj_per_sample: 256
+      use_augs: true
+      random_seq_len: false
+      random_first_frame: false
+      random_frame_rate: false
+      random_number_traj: false
+      shuffle_frames: false
+      shuffle: true
+      only_first: true
+  - name: kubric_short
+    ratio: 1.0
+    inference_iters: 4
+    num_workers: 2
+    dataset:
+      _target_: robotrack.training.datasets.kubric.KubricMovifDataset
+      data_root: ${kubric_root}/kubric_au
+      crop_size:
+      - 384
+      - 512
+      seq_len: 24
+      traj_per_sample: 256
+      use_augs: true
+      random_seq_len: false
+      random_first_frame: false
+      random_frame_rate: false
+      random_number_traj: false
+      shuffle_frames: false
+      shuffle: true
+      only_first: true
+  - name: robotrack15m_long
+    sample_salt: franka_pick_long
+    ratio: 1.0
+    inference_iters: 3
+    num_workers: 4
+    dataset:
+      _target_: robotrack.training.datasets.robotrack15m.RoboTrack15MDataset
+      data_root: ${robotrack15m_root}
+      manifest: manifests/metadata_long.jsonl
+      crop_size:
+      - 256
+      - 384
+      seq_len: 56
+      traj_per_sample: 256
+      use_augs: true
+      shuffle: true
+  - name: robotrack15m_short
+    sample_salt: franka_pick_short
+    ratio: 1.0
+    inference_iters: 4
+    num_workers: 4
+    dataset:
+      _target_: robotrack.training.datasets.robotrack15m.RoboTrack15MDataset
+      data_root: ${robotrack15m_root}
+      manifest: manifests/metadata_short.jsonl
+      crop_size:
+      - 384
+      - 512
+      seq_len: 24
+      traj_per_sample: 256
+      use_augs: true
+      shuffle: true
 
-A module that was compiled using NumPy 1.x cannot be run in
-NumPy 2.2.6 as it may crash. To support both 1.x and 2.x
-versions of NumPy, modules must be compiled with NumPy 2.0.
-Some module may need to rebuild instead e.g. with 'pybind11>=2.12'.
-
-If you are a user of the module, the easiest solution will be to
-downgrade to 'numpy<2' or try to upgrade the affected module.
-We expect that some modules will need time to support NumPy 2.
-
-Traceback (most recent call last):  File "/usr/bin/torchrun", line 33, in <module>
-    sys.exit(load_entry_point('torch==2.7.0', 'console_scripts', 'torchrun')())
-  File "/usr/bin/torchrun", line 25, in importlib_load_entry_point
-    return next(matches).load()
-  File "/usr/lib/python3.10/importlib/metadata/__init__.py", line 171, in load
-    module = import_module(match.group('module'))
-  File "/usr/lib/python3.10/importlib/__init__.py", line 126, in import_module
-    return _bootstrap._gcd_import(name[level:], package, level)
-  File "/usr/lib/python3/dist-packages/torch/__init__.py", line 2240, in <module>
-    from torch import quantization as quantization  # usort: skip
-  File "/usr/lib/python3/dist-packages/torch/quantization/__init__.py", line 2, in <module>
-    from .fake_quantize import *  # noqa: F403
-  File "/usr/lib/python3/dist-packages/torch/quantization/fake_quantize.py", line 10, in <module>
-    from torch.ao.quantization.fake_quantize import (
-  File "/usr/lib/python3/dist-packages/torch/ao/quantization/__init__.py", line 12, in <module>
-    from .pt2e._numeric_debugger import (  # noqa: F401
-  File "/usr/lib/python3/dist-packages/torch/ao/quantization/pt2e/_numeric_debugger.py", line 9, in <module>
-    from torch.ao.quantization.pt2e.graph_utils import bfs_trace_with_node_process
-  File "/usr/lib/python3/dist-packages/torch/ao/quantization/pt2e/graph_utils.py", line 9, in <module>
-    from torch.export import ExportedProgram
-  File "/usr/lib/python3/dist-packages/torch/export/__init__.py", line 60, in <module>
-    from .decomp_utils import CustomDecompTable
-  File "/usr/lib/python3/dist-packages/torch/export/decomp_utils.py", line 5, in <module>
-    from torch._export.utils import (
-  File "/usr/lib/python3/dist-packages/torch/_export/__init__.py", line 48, in <module>
-    from .wrappers import _wrap_submodules
-  File "/usr/lib/python3/dist-packages/torch/_export/wrappers.py", line 7, in <module>
-    from torch._higher_order_ops.strict_mode import strict_mode
-  File "/usr/lib/python3/dist-packages/torch/_higher_order_ops/__init__.py", line 1, in <module>
-    from torch._higher_order_ops._invoke_quant import (
-  File "/usr/lib/python3/dist-packages/torch/_higher_order_ops/_invoke_quant.py", line 8, in <module>
-    from torch._higher_order_ops.base_hop import BaseHOP, FunctionWithNoFreeVars
-  File "/usr/lib/python3/dist-packages/torch/_higher_order_ops/base_hop.py", line 12, in <module>
-    from torch._subclasses.functional_tensor import disable_functional_mode
-  File "/usr/lib/python3/dist-packages/torch/_subclasses/functional_tensor.py", line 46, in <module>
-    class FunctionalTensor(torch.Tensor):
-  File "/usr/lib/python3/dist-packages/torch/_subclasses/functional_tensor.py", line 276, in FunctionalTensor
-    cpu = _conversion_method_template(device=torch.device("cpu"))
-/usr/lib/python3/dist-packages/torch/_subclasses/functional_tensor.py:276: UserWarning: Failed to initialize NumPy: _ARRAY_API not found (Triggered internally at ./torch/csrc/utils/tensor_numpy.cpp:81.)
-  cpu = _conversion_method_template(device=torch.device("cpu"))
-
-A module that was compiled using NumPy 1.x cannot be run in
-NumPy 2.2.6 as it may crash. To support both 1.x and 2.x
-versions of NumPy, modules must be compiled with NumPy 2.0.
-Some module may need to rebuild instead e.g. with 'pybind11>=2.12'.
-
-If you are a user of the module, the easiest solution will be to
-downgrade to 'numpy<2' or try to upgrade the affected module.
-We expect that some modules will need time to support NumPy 2.
-
-Traceback (most recent call last):  File "/usr/lib/python3.10/runpy.py", line 196, in _run_module_as_main
-    return _run_code(code, main_globals, None,
-  File "/usr/lib/python3.10/runpy.py", line 86, in _run_code
-    exec(code, run_globals)
-  File "/home/ubuntu/robotrack/robotrack/training/train.py", line 16, in <module>
-    from robotrack.training.trainer import create_trainer
-  File "/home/ubuntu/robotrack/robotrack/training/trainer.py", line 25, in <module>
-    import torch
-  File "/usr/lib/python3/dist-packages/torch/__init__.py", line 2240, in <module>
-    from torch import quantization as quantization  # usort: skip
-  File "/usr/lib/python3/dist-packages/torch/quantization/__init__.py", line 2, in <module>
-    from .fake_quantize import *  # noqa: F403
-  File "/usr/lib/python3/dist-packages/torch/quantization/fake_quantize.py", line 10, in <module>
-    from torch.ao.quantization.fake_quantize import (
-  File "/usr/lib/python3/dist-packages/torch/ao/quantization/__init__.py", line 12, in <module>
-    from .pt2e._numeric_debugger import (  # noqa: F401
-  File "/usr/lib/python3/dist-packages/torch/ao/quantization/pt2e/_numeric_debugger.py", line 9, in <module>
-    from torch.ao.quantization.pt2e.graph_utils import bfs_trace_with_node_process
-  File "/usr/lib/python3/dist-packages/torch/ao/quantization/pt2e/graph_utils.py", line 9, in <module>
-    from torch.export import ExportedProgram
-  File "/usr/lib/python3/dist-packages/torch/export/__init__.py", line 60, in <module>
-    from .decomp_utils import CustomDecompTable
-  File "/usr/lib/python3/dist-packages/torch/export/decomp_utils.py", line 5, in <module>
-    from torch._export.utils import (
-  File "/usr/lib/python3/dist-packages/torch/_export/__init__.py", line 48, in <module>
-    from .wrappers import _wrap_submodules
-  File "/usr/lib/python3/dist-packages/torch/_export/wrappers.py", line 7, in <module>
-    from torch._higher_order_ops.strict_mode import strict_mode
-  File "/usr/lib/python3/dist-packages/torch/_higher_order_ops/__init__.py", line 1, in <module>
-    from torch._higher_order_ops._invoke_quant import (
-  File "/usr/lib/python3/dist-packages/torch/_higher_order_ops/_invoke_quant.py", line 8, in <module>
-    from torch._higher_order_ops.base_hop import BaseHOP, FunctionWithNoFreeVars
-  File "/usr/lib/python3/dist-packages/torch/_higher_order_ops/base_hop.py", line 12, in <module>
-    from torch._subclasses.functional_tensor import disable_functional_mode
-  File "/usr/lib/python3/dist-packages/torch/_subclasses/functional_tensor.py", line 46, in <module>
-    class FunctionalTensor(torch.Tensor):
-  File "/usr/lib/python3/dist-packages/torch/_subclasses/functional_tensor.py", line 276, in FunctionalTensor
-    cpu = _conversion_method_template(device=torch.device("cpu"))
-/usr/lib/python3/dist-packages/torch/_subclasses/functional_tensor.py:276: UserWarning: Failed to initialize NumPy: _ARRAY_API not found (Triggered internally at ./torch/csrc/utils/tensor_numpy.cpp:81.)
-  cpu = _conversion_method_template(device=torch.device("cpu"))
-/usr/lib/python3/dist-packages/scipy/__init__.py:146: UserWarning: A NumPy version >=1.17.3 and <1.25.0 is required for this version of SciPy (detected version 2.2.6
-  warnings.warn(f"A NumPy version >={np_minversion} and <{np_maxversion}"
-Traceback (most recent call last):
-  File "/usr/lib/python3.10/runpy.py", line 196, in _run_module_as_main
-    return _run_code(code, main_globals, None,
-  File "/usr/lib/python3.10/runpy.py", line 86, in _run_code
-    exec(code, run_globals)
-  File "/home/ubuntu/robotrack/robotrack/training/train.py", line 16, in <module>
-    from robotrack.training.trainer import create_trainer
-  File "/home/ubuntu/robotrack/robotrack/training/trainer.py", line 34, in <module>
-    from robotrack.alltracker import data as utils_data
-  File "/home/ubuntu/robotrack/robotrack/alltracker/__init__.py", line 4, in <module>
-    from .net import Net
-  File "/home/ubuntu/robotrack/robotrack/alltracker/net.py", line 7, in <module>
-    from .blocks import CNBlockConfig, ConvNeXt, conv1x1, RelUpdateBlock, InputPadder, CorrBlock, BasicEncoder
-  File "/home/ubuntu/robotrack/robotrack/alltracker/blocks.py", line 11, in <module>
-    from torchvision.ops.misc import Conv2dNormActivation, Permute
-  File "/usr/lib/python3/dist-packages/torchvision/__init__.py", line 10, in <module>
-    from torchvision import _meta_registrations, datasets, io, models, ops, transforms, utils  # usort:skip
-  File "/usr/lib/python3/dist-packages/torchvision/models/__init__.py", line 2, in <module>
-    from .convnext import *
-  File "/usr/lib/python3/dist-packages/torchvision/models/convnext.py", line 8, in <module>
-    from ..ops.misc import Conv2dNormActivation, Permute
-  File "/usr/lib/python3/dist-packages/torchvision/ops/__init__.py", line 23, in <module>
-    from .poolers import MultiScaleRoIAlign
-  File "/usr/lib/python3/dist-packages/torchvision/ops/poolers.py", line 10, in <module>
-    from .roi_align import roi_align
-  File "/usr/lib/python3/dist-packages/torchvision/ops/roi_align.py", line 7, in <module>
-    from torch._dynamo.utils import is_compile_supported
-  File "/usr/lib/python3/dist-packages/torch/_dynamo/__init__.py", line 53, in <module>
-    from .polyfills import loader as _  # usort: skip # noqa: F401
-  File "/usr/lib/python3/dist-packages/torch/_dynamo/polyfills/loader.py", line 25, in <module>
-    POLYFILLED_MODULES: tuple["ModuleType", ...] = tuple(
-  File "/usr/lib/python3/dist-packages/torch/_dynamo/polyfills/loader.py", line 26, in <genexpr>
-    importlib.import_module(f".{submodule}", package=polyfills.__name__)
-  File "/usr/lib/python3.10/importlib/__init__.py", line 126, in import_module
-    return _bootstrap._gcd_import(name[level:], package, level)
-  File "/usr/lib/python3/dist-packages/torch/_dynamo/polyfills/builtins.py", line 31, in <module>
-    def all(iterable: Iterable[object], /) -> bool:
-  File "/usr/lib/python3/dist-packages/torch/_dynamo/decorators.py", line 427, in wrapper
-    rule_map: dict[Any, type[VariableTracker]] = get_torch_obj_rule_map()
-  File "/usr/lib/python3/dist-packages/torch/_dynamo/trace_rules.py", line 2870, in get_torch_obj_rule_map
-    obj = load_object(k)
-  File "/usr/lib/python3/dist-packages/torch/_dynamo/trace_rules.py", line 2901, in load_object
-    val = _load_obj_from_str(x[0])
-  File "/usr/lib/python3/dist-packages/torch/_dynamo/trace_rules.py", line 2885, in _load_obj_from_str
-    return getattr(importlib.import_module(module), obj_name)
-  File "/usr/lib/python3.10/importlib/__init__.py", line 126, in import_module
-    return _bootstrap._gcd_import(name[level:], package, level)
-  File "/usr/lib/python3/dist-packages/torch/_higher_order_ops/map.py", line 6, in <module>
-    from torch._functorch.aot_autograd import AOTConfig, create_joint
-  File "/usr/lib/python3/dist-packages/torch/_functorch/aot_autograd.py", line 135, in <module>
-    from .partitioners import default_partition
-  File "/usr/lib/python3/dist-packages/torch/_functorch/partitioners.py", line 37, in <module>
-    from ._activation_checkpointing.graph_info_provider import GraphInfoProvider
-  File "/usr/lib/python3/dist-packages/torch/_functorch/_activation_checkpointing/graph_info_provider.py", line 3, in <module>
-    import networkx as nx
-  File "/usr/lib/python3/dist-packages/networkx/__init__.py", line 112, in <module>
-    import networkx.generators
-  File "/usr/lib/python3/dist-packages/networkx/generators/__init__.py", line 8, in <module>
-    from networkx.generators.community import *
-  File "/usr/lib/python3/dist-packages/networkx/generators/community.py", line 20, in <module>
-    from scipy.special import zeta as _zeta
-  File "/usr/lib/python3/dist-packages/scipy/special/__init__.py", line 649, in <module>
-    from . import _ufuncs
-  File "_ufuncs.pyx", line 1, in init scipy.special._ufuncs
-ValueError: numpy.dtype size changed, may indicate binary incompatibility. Expected 96 from C header, got 88 from PyObject
-E1206 23:50:04.604000 21634 torch/distributed/elastic/multiprocessing/api.py:873] failed (exitcode: 1) local_rank: 0 (pid: 21698) of binary: /home/ubuntu/robotrack/.venv/bin/python3
-Traceback (most recent call last):
-  File "/usr/bin/torchrun", line 33, in <module>
-    sys.exit(load_entry_point('torch==2.7.0', 'console_scripts', 'torchrun')())
-  File "/usr/lib/python3/dist-packages/torch/distributed/elastic/multiprocessing/errors/__init__.py", line 354, in wrapper
-    return f(*args, **kwargs)
-  File "/usr/lib/python3/dist-packages/torch/distributed/run.py", line 891, in main
-    run(args)
-  File "/usr/lib/python3/dist-packages/torch/distributed/run.py", line 882, in run
-    elastic_launch(
-  File "/usr/lib/python3/dist-packages/torch/distributed/launcher/api.py", line 138, in __call__
-    return launch_agent(self._config, self._entrypoint, list(args))
-  File "/usr/lib/python3/dist-packages/torch/distributed/launcher/api.py", line 269, in launch_agent
-    raise ChildFailedError(
-torch.distributed.elastic.multiprocessing.errors.ChildFailedError: 
+[rank 0] [00:00:35] Running in single-process mode (no distributed)
+[rank 0] [00:00:35] Building model...
+Downloading: "https://download.pytorch.org/models/convnext_tiny-983f1562.pth" to /home/ubuntu/.cache/torch/hub/checkpoints/convnext_tiny-983f1562.pth
+  0%|          | 0.00/109M [00:00<?, ?B/s]  7%|▋         | 8.00M/109M [00:00<00:01, 83.7MB/s] 23%|██▎       | 25.2M/109M [00:00<00:00, 141MB/s]  47%|████▋     | 51.1M/109M [00:00<00:00, 200MB/s] 67%|██████▋   | 72.8M/109M [00:00<00:00, 210MB/s] 88%|████████▊ | 96.1M/109M [00:00<00:00, 223MB/s]100%|██████████| 109M/109M [00:00<00:00, 205MB/s] 
+[rank 0] [00:00:37] Total trainable parameters: 16,476,962
+[rank 0] [00:00:37] Building optimizer...
+[rank 0] [00:00:37] GradScaler enabled: False (mixed_precision=True, precision=bf16)
+[rank 0] [00:00:37] Rank assignment: {'kubric_long': [0, 1], 'kubric_short': [2, 3], 'robotrack15m_long': [4, 5], 'robotrack15m_short': [6, 7]}
+[rank 0] [00:00:37] Virtual ranks: 8 over 1 GPUs, 8 accumulated micro-batches per step
+loading kubric S56 dataset...
+found 5110 unique videos in data/alltracker/ce64/kublong
+[rank 0] [00:00:38] Created DataLoader: batch_size=1 num_workers=6 distributed=True world_size=2 rank=0 sampler_seed=42 deterministic_samples=True len(dataset)=5110
+[rank 0] [00:00:38] Rank 0 data group=kubric_long batch_size=1 group_local_rank=0/2 sampler_scope=group sampler_rank=0/2 sampler_seed=42
+loading kubric S56 dataset...
+found 5110 unique videos in data/alltracker/ce64/kublong
+[rank 0] [00:00:38] Created DataLoader: batch_size=1 num_workers=6 distributed=True world_size=2 rank=1 sampler_seed=42 deterministic_samples=True len(dataset)=5110
+[rank 0] [00:00:38] Rank 1 (on GPU rank 0) data group=kubric_long batch_size=1 group_local_rank=1/2 sampler_scope=group sampler_rank=1/2 sampler_seed=42
+loading kubric S24 dataset...
+found 5737 unique videos in data/alltracker/kubric_au
+[rank 0] [00:00:38] Created DataLoader: batch_size=1 num_workers=2 distributed=True world_size=2 rank=0 sampler_seed=42 deterministic_samples=True len(dataset)=5737
+[rank 0] [00:00:38] Rank 2 (on GPU rank 0) data group=kubric_short batch_size=1 group_local_rank=0/2 sampler_scope=group sampler_rank=0/2 sampler_seed=42
+loading kubric S24 dataset...
+found 5737 unique videos in data/alltracker/kubric_au
+[rank 0] [00:00:38] Created DataLoader: batch_size=1 num_workers=2 distributed=True world_size=2 rank=1 sampler_seed=42 deterministic_samples=True len(dataset)=5737
+[rank 0] [00:00:38] Rank 3 (on GPU rank 0) data group=kubric_short batch_size=1 group_local_rank=1/2 sampler_scope=group sampler_rank=1/2 sampler_seed=42
+found 1374 RoboTrack-15M videos in data/RoboTrack-15M/manifests/metadata_long.jsonl
+[rank 0] [00:00:38] Created DataLoader: batch_size=1 num_workers=4 distributed=True world_size=2 rank=0 sampler_seed=42 deterministic_samples=True len(dataset)=1374
+[rank 0] [00:00:38] Rank 4 (on GPU rank 0) data group=robotrack15m_long batch_size=1 group_local_rank=0/2 sampler_scope=group sampler_rank=0/2 sampler_seed=42
+found 1374 RoboTrack-15M videos in data/RoboTrack-15M/manifests/metadata_long.jsonl
+[rank 0] [00:00:38] Created DataLoader: batch_size=1 num_workers=4 distributed=True world_size=2 rank=1 sampler_seed=42 deterministic_samples=True len(dataset)=1374
+[rank 0] [00:00:38] Rank 5 (on GPU rank 0) data group=robotrack15m_long batch_size=1 group_local_rank=1/2 sampler_scope=group sampler_rank=1/2 sampler_seed=42
+found 1626 RoboTrack-15M videos in data/RoboTrack-15M/manifests/metadata_short.jsonl
+[rank 0] [00:00:39] Created DataLoader: batch_size=1 num_workers=4 distributed=True world_size=2 rank=0 sampler_seed=42 deterministic_samples=True len(dataset)=1626
+[rank 0] [00:00:39] Rank 6 (on GPU rank 0) data group=robotrack15m_short batch_size=1 group_local_rank=0/2 sampler_scope=group sampler_rank=0/2 sampler_seed=42
+found 1626 RoboTrack-15M videos in data/RoboTrack-15M/manifests/metadata_short.jsonl
+[rank 0] [00:00:39] Created DataLoader: batch_size=1 num_workers=4 distributed=True world_size=2 rank=1 sampler_seed=42 deterministic_samples=True len(dataset)=1626
+[rank 0] [00:00:39] Rank 7 (on GPU rank 0) data group=robotrack15m_short batch_size=1 group_local_rank=1/2 sampler_scope=group sampler_rank=1/2 sampler_seed=42
+[rank 0] [00:00:39] Loading pretrained weights from ckpt/alltracker_kub.pth
+[rank 0] [00:00:39] Loading checkpoint from ckpt/alltracker_kub.pth
+[rank 0] [00:00:39] Filtered out 1 keys containing ['time_emb']
+[rank 0] [00:00:39] Missing keys: ['time_emb']
+[rank 0] [00:00:39] Checkpoint loaded successfully
+[rank 0] [00:00:39] 
 ============================================================
-robotrack.training.train FAILED
-------------------------------------------------------------
-Failures:
-  <NO_OTHER_FAILURES>
-------------------------------------------------------------
-Root Cause (first observed failure):
-[0]:
-  time      : 2026-12-06_23:50:04
-  host      : 129-146-50-254
-  rank      : 0 (local_rank: 0)
-  exitcode  : 1 (pid: 21698)
-  error_file: <N/A>
-  traceback : To enable traceback see: https://pytorch.org/docs/stable/elastic/errors.html
-============================================================
+[rank 0] [00:00:39] TRAINING CONFIGURATION SUMMARY
+[rank 0] [00:00:39] ============================================================
+[rank 0] [00:00:39]   exp_name=pilot_5050_400x8  exp_dir=./runs/pilot_5050_400x8  seed=42
+[rank 0] [00:00:39]   world_size=1  device=cuda:0
+[rank 0] [00:00:39]   virtual_world_size=8  accum_steps=8  rank-0 virtual ranks: [(0, 'kubric_long'), (1, 'kubric_long'), (2, 'kubric_short'), (3, 'kubric_short'), (4, 'robotrack15m_long'), (5, 'robotrack15m_long'), (6, 'robotrack15m_short'), (7, 'robotrack15m_short')]
+[rank 0] [00:00:39]   model=Net  params=16,476,962 trainable=16,476,962
+[rank 0] [00:00:39]   precision=bf16  mixed_precision=True  scaler_enabled=False
+[rank 0] [00:00:39]   optimizer=AdamW  lr=1e-05  wd=0.0005  scheduler=OneCycleLR
+[rank 0] [00:00:39]   num_steps=400  batch_size=1  per-rank inference_iters=3  group=kubric_long
+[rank 0] [00:00:39]   ckpt_dir=./runs/pilot_5050_400x8/checkpoints  resumed_from_step=0
+[rank 0] [00:00:39] ============================================================
+[rank 0] [00:00:39] Trainer setup complete. Rank 0/1
+[rank 0] [00:00:39] [kubric_long:v0] starting epoch 0
+/usr/lib/python3/dist-packages/torch/functional.py:554: UserWarning: torch.meshgrid: in an upcoming release, it will be required to pass the indexing argument. (Triggered internally at ./aten/src/ATen/native/TensorShape.cpp:4314.)
+  return _VF.meshgrid(tensors, **kwargs)  # type: ignore[attr-defined]
+[rank 0] [00:00:43] [kubric_long:v1] starting epoch 0
+[rank 0] [00:00:48] [kubric_short:v2] starting epoch 0
+[rank 0] [00:00:48] [kubric_short:v3] starting epoch 0
+[rank 0] [00:00:50] [robotrack15m_long:v4] starting epoch 0
+[rank 0] [00:00:52] [robotrack15m_long:v5] starting epoch 0
+[rank 0] [00:00:55] [robotrack15m_short:v6] starting epoch 0
+[rank 0] [00:00:56] [robotrack15m_short:v7] starting epoch 0
+[rank 0] [00:00:57] [kubric_long] step 000001/400 loss=0.342  (rank 0)
+[rank 0] [00:01:02] [kubric_long] step 000002/400 loss=0.405  (rank 0)
+[rank 0] [00:01:08] [kubric_long] step 000003/400 loss=0.642  (rank 0)
+[rank 0] [00:01:13] [kubric_long] step 000004/400 loss=0.173  (rank 0)
+[rank 0] [00:01:18] [kubric_long] step 000005/400 loss=0.744  (rank 0)
+[rank 0] [00:01:24] [kubric_long] step 000006/400 loss=0.161  (rank 0)
+[rank 0] [00:01:29] [kubric_long] step 000007/400 loss=0.721  (rank 0)
+[rank 0] [00:01:35] [kubric_long] step 000008/400 loss=0.081  (rank 0)
+[rank 0] [00:01:40] [kubric_long] step 000009/400 loss=0.658  (rank 0)
+[rank 0] [00:01:46] [kubric_long] step 000010/400 loss=0.437  (rank 0)
+[rank 0] [00:01:51] [kubric_long] step 000011/400 loss=0.659  (rank 0)
+[rank 0] [00:01:57] [kubric_long] step 000012/400 loss=0.290  (rank 0)
+[rank 0] [00:02:02] [kubric_long] step 000013/400 loss=0.293  (rank 0)
+[rank 0] [00:02:07] [kubric_long] step 000014/400 loss=0.368  (rank 0)
+[rank 0] [00:02:13] [kubric_long] step 000015/400 loss=0.057  (rank 0)
+[rank 0] [00:02:18] [kubric_long] step 000016/400 loss=0.218  (rank 0)
+[rank 0] [00:02:24] [kubric_long] step 000017/400 loss=0.166  (rank 0)
+[rank 0] [00:02:29] [kubric_long] step 000018/400 loss=0.446  (rank 0)
+[rank 0] [00:02:35] [kubric_long] step 000019/400 loss=1.143  (rank 0)
+[rank 0] [00:02:40] [kubric_long] step 000020/400 loss=0.184  (rank 0)
+[rank 0] [00:02:46] [kubric_long] step 000021/400 loss=0.422  (rank 0)
+[rank 0] [00:02:51] [kubric_long] step 000022/400 loss=1.152  (rank 0)
+[rank 0] [00:02:56] [kubric_long] step 000023/400 loss=0.335  (rank 0)
+[rank 0] [00:03:02] [kubric_long] step 000024/400 loss=0.161  (rank 0)
+[rank 0] [00:03:07] [kubric_long] step 000025/400 loss=0.163  (rank 0)
+[rank 0] [00:03:13] [kubric_long] step 000026/400 loss=0.156  (rank 0)
+[rank 0] [00:03:18] [kubric_long] step 000027/400 loss=0.512  (rank 0)
+[rank 0] [00:03:24] [kubric_long] step 000028/400 loss=1.282  (rank 0)
+[rank 0] [00:03:29] [kubric_long] step 000029/400 loss=0.233  (rank 0)
+[rank 0] [00:03:35] [kubric_long] step 000030/400 loss=0.122  (rank 0)
+[rank 0] [00:03:40] [kubric_long] step 000031/400 loss=0.201  (rank 0)
+[rank 0] [00:03:45] [kubric_long] step 000032/400 loss=0.563  (rank 0)
+[rank 0] [00:03:51] [kubric_long] step 000033/400 loss=0.519  (rank 0)
+[rank 0] [00:03:56] [kubric_long] step 000034/400 loss=0.809  (rank 0)
+[rank 0] [00:04:02] [kubric_long] step 000035/400 loss=0.213  (rank 0)
+[rank 0] [00:04:07] [kubric_long] step 000036/400 loss=0.478  (rank 0)
+[rank 0] [00:04:13] [kubric_long] step 000037/400 loss=0.378  (rank 0)
+[rank 0] [00:04:18] [kubric_long] step 000038/400 loss=0.786  (rank 0)
+[rank 0] [00:04:24] [kubric_long] step 000039/400 loss=0.192  (rank 0)
+[rank 0] [00:04:29] [kubric_long] step 000040/400 loss=0.244  (rank 0)
+[rank 0] [00:04:34] [kubric_long] step 000041/400 loss=0.306  (rank 0)
+[rank 0] [00:04:40] [kubric_long] step 000042/400 loss=0.271  (rank 0)
+[rank 0] [00:04:45] [kubric_long] step 000043/400 loss=0.566  (rank 0)
+[rank 0] [00:04:51] [kubric_long] step 000044/400 loss=0.319  (rank 0)
+[rank 0] [00:04:56] [kubric_long] step 000045/400 loss=0.494  (rank 0)
+[rank 0] [00:05:02] [kubric_long] step 000046/400 loss=0.215  (rank 0)
+[rank 0] [00:05:07] [kubric_long] step 000047/400 loss=0.581  (rank 0)
+[rank 0] [00:05:13] [kubric_long] step 000048/400 loss=0.438  (rank 0)
+[rank 0] [00:05:18] [kubric_long] step 000049/400 loss=0.116  (rank 0)
+[rank 0] [00:05:23] [kubric_long] step 000050/400 loss=0.133  (rank 0)
+[rank 0] [00:05:29] [kubric_long] step 000051/400 loss=0.134  (rank 0)
+[rank 0] [00:05:34] [kubric_long] step 000052/400 loss=0.611  (rank 0)
+[rank 0] [00:05:40] [kubric_long] step 000053/400 loss=0.253  (rank 0)
+[rank 0] [00:05:45] [kubric_long] step 000054/400 loss=1.633  (rank 0)
+[rank 0] [00:05:51] [kubric_long] step 000055/400 loss=0.317  (rank 0)
+[rank 0] [00:05:56] [kubric_long] step 000056/400 loss=0.377  (rank 0)
+[rank 0] [00:06:02] [kubric_long] step 000057/400 loss=0.279  (rank 0)
+[rank 0] [00:06:07] [kubric_long] step 000058/400 loss=0.504  (rank 0)
+[rank 0] [00:06:13] [kubric_long] step 000059/400 loss=0.089  (rank 0)
+[rank 0] [00:06:18] [kubric_long] step 000060/400 loss=0.584  (rank 0)
+[rank 0] [00:06:23] [kubric_long] step 000061/400 loss=0.154  (rank 0)
+[rank 0] [00:06:29] [kubric_long] step 000062/400 loss=0.357  (rank 0)
+[rank 0] [00:06:34] [kubric_long] step 000063/400 loss=0.468  (rank 0)
+[rank 0] [00:06:40] [kubric_long] step 000064/400 loss=0.264  (rank 0)
+[rank 0] [00:06:45] [kubric_long] step 000065/400 loss=0.226  (rank 0)
+[rank 0] [00:06:51] [kubric_long] step 000066/400 loss=0.223  (rank 0)
+[rank 0] [00:06:56] [kubric_long] step 000067/400 loss=0.223  (rank 0)
+[rank 0] [00:07:02] [kubric_long] step 000068/400 loss=0.077  (rank 0)
+[rank 0] [00:07:07] [kubric_long] step 000069/400 loss=0.487  (rank 0)
+[rank 0] [00:07:13] [kubric_long] step 000070/400 loss=0.340  (rank 0)
+[rank 0] [00:07:18] [kubric_long] step 000071/400 loss=0.088  (rank 0)
+[rank 0] [00:07:24] [kubric_long] step 000072/400 loss=0.454  (rank 0)
+[rank 0] [00:07:29] [kubric_long] step 000073/400 loss=0.264  (rank 0)
+[rank 0] [00:07:35] [kubric_long] step 000074/400 loss=0.161  (rank 0)
+[rank 0] [00:07:40] [kubric_long] step 000075/400 loss=0.380  (rank 0)
+[rank 0] [00:07:45] [kubric_long] step 000076/400 loss=0.462  (rank 0)
+[rank 0] [00:07:51] [kubric_long] step 000077/400 loss=1.144  (rank 0)
+[rank 0] [00:07:56] [kubric_long] step 000078/400 loss=0.284  (rank 0)
+[rank 0] [00:08:02] [kubric_long] step 000079/400 loss=0.320  (rank 0)
+[rank 0] [00:08:07] [kubric_long] step 000080/400 loss=0.560  (rank 0)
+[rank 0] [00:08:13] [kubric_long] step 000081/400 loss=0.180  (rank 0)
+[rank 0] [00:08:18] [kubric_long] step 000082/400 loss=0.374  (rank 0)
+[rank 0] [00:08:24] [kubric_long] step 000083/400 loss=0.333  (rank 0)
+[rank 0] [00:08:29] [kubric_long] step 000084/400 loss=0.624  (rank 0)
+[rank 0] [00:08:35] [kubric_long] step 000085/400 loss=0.147  (rank 0)
+[rank 0] [00:08:40] [kubric_long] step 000086/400 loss=0.287  (rank 0)
+[rank 0] [00:08:46] [kubric_long] step 000087/400 loss=1.876  (rank 0)
+[rank 0] [00:08:51] [kubric_long] step 000088/400 loss=0.146  (rank 0)
+[rank 0] [00:08:56] [kubric_long] step 000089/400 loss=0.304  (rank 0)
+[rank 0] [00:09:02] [kubric_long] step 000090/400 loss=0.250  (rank 0)
+[rank 0] [00:09:07] [kubric_long] step 000091/400 loss=0.627  (rank 0)
+[rank 0] [00:09:13] [kubric_long] step 000092/400 loss=0.270  (rank 0)
+[rank 0] [00:09:18] [kubric_long] step 000093/400 loss=0.123  (rank 0)
+[rank 0] [00:09:24] [kubric_long] step 000094/400 loss=0.522  (rank 0)
+[rank 0] [00:09:29] [kubric_long] step 000095/400 loss=0.796  (rank 0)
+[rank 0] [00:09:35] [kubric_long] step 000096/400 loss=0.214  (rank 0)
+[rank 0] [00:09:40] [kubric_long] step 000097/400 loss=0.520  (rank 0)
+[rank 0] [00:09:45] [kubric_long] step 000098/400 loss=0.301  (rank 0)
+[rank 0] [00:09:51] [kubric_long] step 000099/400 loss=0.113  (rank 0)
+[rank 0] [00:09:51] [kubric_long:v0] sample failure rate: 0.00% (0/100)
+[rank 0] [00:09:52] [kubric_long:v1] sample failure rate: 0.00% (0/100)
+[rank 0] [00:09:52] [kubric_short:v2] sample failure rate: 0.00% (0/100)
+[rank 0] [00:09:53] [kubric_short:v3] sample failure rate: 0.00% (0/100)
+[rank 0] [00:09:54] [robotrack15m_long:v4] sample failure rate: 0.00% (0/100)
+[rank 0] [00:09:54] [robotrack15m_long:v5] sample failure rate: 0.00% (0/100)
+[rank 0] [00:09:55] [robotrack15m_short:v6] sample failure rate: 0.00% (0/100)
+[rank 0] [00:09:56] [robotrack15m_short:v7] sample failure rate: 0.00% (0/100)
+[rank 0] [00:09:56] [kubric_long] step 000100/400 loss=0.122  (rank 0)
+[rank 0] [00:10:02] [kubric_long] step 000101/400 loss=0.094  (rank 0)
+[rank 0] [00:10:07] [kubric_long] step 000102/400 loss=0.041  (rank 0)
+[rank 0] [00:10:13] [kubric_long] step 000103/400 loss=0.058  (rank 0)
+[rank 0] [00:10:18] [kubric_long] step 000104/400 loss=0.185  (rank 0)
+[rank 0] [00:10:24] [kubric_long] step 000105/400 loss=0.700  (rank 0)
+[rank 0] [00:10:29] [kubric_long] step 000106/400 loss=0.293  (rank 0)
+[rank 0] [00:10:35] [kubric_long] step 000107/400 loss=0.768  (rank 0)
+[rank 0] [00:10:40] [kubric_long] step 000108/400 loss=0.237  (rank 0)
+[rank 0] [00:10:46] [kubric_long] step 000109/400 loss=0.092  (rank 0)
+[rank 0] [00:10:51] [kubric_long] step 000110/400 loss=0.349  (rank 0)
+[rank 0] [00:10:57] [kubric_long] step 000111/400 loss=0.216  (rank 0)
+[rank 0] [00:11:02] [kubric_long] step 000112/400 loss=0.343  (rank 0)
+[rank 0] [00:11:07] [kubric_long] step 000113/400 loss=1.227  (rank 0)
+[rank 0] [00:11:13] [kubric_long] step 000114/400 loss=0.207  (rank 0)
+[rank 0] [00:11:18] [kubric_long] step 000115/400 loss=0.157  (rank 0)
+[rank 0] [00:11:24] [kubric_long] step 000116/400 loss=0.616  (rank 0)
+[rank 0] [00:11:29] [kubric_long] step 000117/400 loss=0.436  (rank 0)
+[rank 0] [00:11:35] [kubric_long] step 000118/400 loss=0.525  (rank 0)
+[rank 0] [00:11:40] [kubric_long] step 000119/400 loss=0.415  (rank 0)
+[rank 0] [00:11:46] [kubric_long] step 000120/400 loss=0.497  (rank 0)
+[rank 0] [00:11:51] [kubric_long] step 000121/400 loss=0.112  (rank 0)
+[rank 0] [00:11:57] [kubric_long] step 000122/400 loss=0.398  (rank 0)
+[rank 0] [00:12:02] [kubric_long] step 000123/400 loss=0.290  (rank 0)
+[rank 0] [00:12:07] [kubric_long] step 000124/400 loss=0.977  (rank 0)
+[rank 0] [00:12:13] [kubric_long] step 000125/400 loss=0.455  (rank 0)
+[rank 0] [00:12:18] [kubric_long] step 000126/400 loss=0.320  (rank 0)
+[rank 0] [00:12:24] [kubric_long] step 000127/400 loss=0.319  (rank 0)
+[rank 0] [00:12:29] [kubric_long] step 000128/400 loss=0.376  (rank 0)
+[rank 0] [00:12:35] [kubric_long] step 000129/400 loss=1.251  (rank 0)
+[rank 0] [00:12:40] [kubric_long] step 000130/400 loss=0.853  (rank 0)
+[rank 0] [00:12:46] [kubric_long] step 000131/400 loss=0.414  (rank 0)
+[rank 0] [00:12:51] [kubric_long] step 000132/400 loss=0.424  (rank 0)
+[rank 0] [00:12:57] [kubric_long] step 000133/400 loss=0.599  (rank 0)
+[rank 0] [00:13:02] [kubric_long] step 000134/400 loss=0.579  (rank 0)
+[rank 0] [00:13:07] [kubric_long] step 000135/400 loss=0.586  (rank 0)
+[rank 0] [00:13:13] [kubric_long] step 000136/400 loss=0.240  (rank 0)
+[rank 0] [00:13:18] [kubric_long] step 000137/400 loss=0.826  (rank 0)
+[rank 0] [00:13:24] [kubric_long] step 000138/400 loss=1.139  (rank 0)
+[rank 0] [00:13:29] [kubric_long] step 000139/400 loss=0.368  (rank 0)
+[rank 0] [00:13:35] [kubric_long] step 000140/400 loss=0.518  (rank 0)
+[rank 0] [00:13:40] [kubric_long] step 000141/400 loss=0.519  (rank 0)
+[rank 0] [00:13:46] [kubric_long] step 000142/400 loss=0.123  (rank 0)
+[rank 0] [00:13:51] [kubric_long] step 000143/400 loss=0.140  (rank 0)
+[rank 0] [00:13:57] [kubric_long] step 000144/400 loss=0.545  (rank 0)
+[rank 0] [00:14:02] [kubric_long] step 000145/400 loss=0.145  (rank 0)
+[rank 0] [00:14:08] [kubric_long] step 000146/400 loss=2.065  (rank 0)
+[rank 0] [00:14:13] [kubric_long] step 000147/400 loss=1.105  (rank 0)
+[rank 0] [00:14:19] [kubric_long] step 000148/400 loss=0.496  (rank 0)
+[rank 0] [00:14:24] [kubric_long] step 000149/400 loss=0.447  (rank 0)
+[rank 0] [00:14:29] [kubric_long] step 000150/400 loss=0.145  (rank 0)
+[rank 0] [00:14:35] [kubric_long] step 000151/400 loss=0.301  (rank 0)
+[rank 0] [00:14:40] [kubric_long] step 000152/400 loss=0.246  (rank 0)
+[rank 0] [00:14:46] [kubric_long] step 000153/400 loss=0.304  (rank 0)
+[rank 0] [00:14:51] [kubric_long] step 000154/400 loss=0.194  (rank 0)
+[rank 0] [00:14:57] [kubric_long] step 000155/400 loss=0.196  (rank 0)
+[rank 0] [00:15:02] [kubric_long] step 000156/400 loss=0.206  (rank 0)
+[rank 0] [00:15:08] [kubric_long] step 000157/400 loss=0.148  (rank 0)
+[rank 0] [00:15:13] [kubric_long] step 000158/400 loss=0.593  (rank 0)
+[rank 0] [00:15:19] [kubric_long] step 000159/400 loss=0.520  (rank 0)
+[rank 0] [00:15:24] [kubric_long] step 000160/400 loss=0.576  (rank 0)
+[rank 0] [00:15:30] [kubric_long] step 000161/400 loss=0.059  (rank 0)
+[rank 0] [00:15:35] [kubric_long] step 000162/400 loss=1.446  (rank 0)
+[rank 0] [00:15:41] [kubric_long] step 000163/400 loss=1.007  (rank 0)
+[rank 0] [00:15:46] [kubric_long] step 000164/400 loss=0.074  (rank 0)
+[rank 0] [00:15:52] [kubric_long] step 000165/400 loss=0.440  (rank 0)
+[rank 0] [00:15:57] [kubric_long] step 000166/400 loss=0.274  (rank 0)
+[rank 0] [00:16:02] [kubric_long] step 000167/400 loss=0.569  (rank 0)
+[rank 0] [00:16:08] [kubric_long] step 000168/400 loss=0.600  (rank 0)
+[rank 0] [00:16:13] [kubric_long] step 000169/400 loss=0.121  (rank 0)
+[rank 0] [00:16:19] [kubric_long] step 000170/400 loss=0.279  (rank 0)
+[rank 0] [00:16:24] [kubric_long] step 000171/400 loss=0.865  (rank 0)
+[rank 0] [00:16:30] [kubric_long] step 000172/400 loss=0.396  (rank 0)
+[rank 0] [00:16:35] [kubric_long] step 000173/400 loss=0.092  (rank 0)
+[rank 0] [00:16:41] [kubric_long] step 000174/400 loss=0.277  (rank 0)
+[rank 0] [00:16:46] [kubric_long] step 000175/400 loss=0.752  (rank 0)
+[rank 0] [00:16:52] [kubric_long] step 000176/400 loss=0.442  (rank 0)
+[rank 0] [00:16:57] [kubric_long] step 000177/400 loss=0.896  (rank 0)
+[rank 0] [00:17:02] [kubric_long] step 000178/400 loss=0.173  (rank 0)
+[rank 0] [00:17:08] [kubric_long] step 000179/400 loss=0.220  (rank 0)
+[rank 0] [00:17:13] [kubric_long] step 000180/400 loss=0.072  (rank 0)
+[rank 0] [00:17:19] [kubric_long] step 000181/400 loss=0.306  (rank 0)
+[rank 0] [00:17:24] [kubric_long] step 000182/400 loss=0.441  (rank 0)
+[rank 0] [00:17:30] [kubric_long] step 000183/400 loss=0.288  (rank 0)
+[rank 0] [00:17:35] [kubric_long] step 000184/400 loss=0.121  (rank 0)
+[rank 0] [00:17:41] [kubric_long] step 000185/400 loss=0.456  (rank 0)
+[rank 0] [00:17:46] [kubric_long] step 000186/400 loss=0.473  (rank 0)
+[rank 0] [00:17:52] [kubric_long] step 000187/400 loss=0.601  (rank 0)
+[rank 0] [00:17:57] [kubric_long] step 000188/400 loss=0.094  (rank 0)
+[rank 0] [00:18:03] [kubric_long] step 000189/400 loss=0.150  (rank 0)
+[rank 0] [00:18:08] [kubric_long] step 000190/400 loss=0.312  (rank 0)
+[rank 0] [00:18:13] [kubric_long] step 000191/400 loss=0.974  (rank 0)
+[rank 0] [00:18:19] [kubric_long] step 000192/400 loss=0.183  (rank 0)
+[rank 0] [00:18:24] [kubric_long] step 000193/400 loss=0.302  (rank 0)
+[rank 0] [00:18:30] [kubric_long] step 000194/400 loss=0.174  (rank 0)
+[rank 0] [00:18:35] [kubric_long] step 000195/400 loss=0.086  (rank 0)
+[rank 0] [00:18:41] [kubric_long] step 000196/400 loss=0.389  (rank 0)
+[rank 0] [00:18:46] [kubric_long] step 000197/400 loss=1.801  (rank 0)
+[rank 0] [00:18:52] [kubric_long] step 000198/400 loss=1.480  (rank 0)
+[rank 0] [00:18:57] [kubric_long] step 000199/400 loss=0.837  (rank 0)
+[rank 0] [00:18:57] [kubric_long:v0] sample failure rate: 0.00% (0/200)
+[rank 0] [00:18:58] [kubric_long:v1] sample failure rate: 0.00% (0/200)
+[rank 0] [00:18:59] [kubric_short:v2] sample failure rate: 0.00% (0/200)
+[rank 0] [00:18:59] [kubric_short:v3] sample failure rate: 0.00% (0/200)
+[rank 0] [00:19:00] [robotrack15m_long:v4] sample failure rate: 0.00% (0/200)
+[rank 0] [00:19:01] [robotrack15m_long:v5] sample failure rate: 0.00% (0/200)
+[rank 0] [00:19:01] [robotrack15m_short:v6] sample failure rate: 0.00% (0/200)
+[rank 0] [00:19:02] [robotrack15m_short:v7] sample failure rate: 0.00% (0/200)
+[rank 0] [00:19:03] [kubric_long] step 000200/400 loss=0.910  (rank 0)
+[rank 0] [00:19:03] Saved checkpoint to runs/pilot_5050_400x8/checkpoints/step_000200.pth
+[rank 0] [00:19:03] Updated latest checkpoint alias: runs/pilot_5050_400x8/checkpoints/latest.pth -> step_000200.pth
+[rank 0] [00:19:08] [kubric_long] step 000201/400 loss=2.843  (rank 0)
+[rank 0] [00:19:14] [kubric_long] step 000202/400 loss=0.297  (rank 0)
+[rank 0] [00:19:19] [kubric_long] step 000203/400 loss=0.493  (rank 0)
+[rank 0] [00:19:25] [kubric_long] step 000204/400 loss=0.204  (rank 0)
+[rank 0] [00:19:30] [kubric_long] step 000205/400 loss=0.321  (rank 0)
+[rank 0] [00:19:36] [kubric_long] step 000206/400 loss=0.382  (rank 0)
+[rank 0] [00:19:41] [kubric_long] step 000207/400 loss=0.563  (rank 0)
+[rank 0] [00:19:47] [kubric_long] step 000208/400 loss=0.333  (rank 0)
+[rank 0] [00:19:52] [kubric_long] step 000209/400 loss=0.320  (rank 0)
+[rank 0] [00:19:57] [kubric_long] step 000210/400 loss=0.011  (rank 0)
+[rank 0] [00:20:03] [kubric_long] step 000211/400 loss=0.067  (rank 0)
+[rank 0] [00:20:08] [kubric_long] step 000212/400 loss=0.104  (rank 0)
+[rank 0] [00:20:14] [kubric_long] step 000213/400 loss=0.864  (rank 0)
+[rank 0] [00:20:19] [kubric_long] step 000214/400 loss=0.250  (rank 0)
+[rank 0] [00:20:25] [kubric_long] step 000215/400 loss=0.239  (rank 0)
+[rank 0] [00:20:30] [kubric_long] step 000216/400 loss=1.137  (rank 0)
+[rank 0] [00:20:36] [kubric_long] step 000217/400 loss=0.340  (rank 0)
+[rank 0] [00:20:41] [kubric_long] step 000218/400 loss=0.207  (rank 0)
+[rank 0] [00:20:47] [kubric_long] step 000219/400 loss=0.383  (rank 0)
+[rank 0] [00:20:52] [kubric_long] step 000220/400 loss=0.090  (rank 0)
+[rank 0] [00:20:58] [kubric_long] step 000221/400 loss=0.218  (rank 0)
+[rank 0] [00:21:03] [kubric_long] step 000222/400 loss=0.344  (rank 0)
+[rank 0] [00:21:09] [kubric_long] step 000223/400 loss=1.349  (rank 0)
+[rank 0] [00:21:14] [kubric_long] step 000224/400 loss=0.455  (rank 0)
+[rank 0] [00:21:19] [kubric_long] step 000225/400 loss=0.258  (rank 0)
+[rank 0] [00:21:25] [kubric_long] step 000226/400 loss=0.775  (rank 0)
+[rank 0] [00:21:31] [kubric_long] step 000227/400 loss=0.519  (rank 0)
+[rank 0] [00:21:36] [kubric_long] step 000228/400 loss=0.442  (rank 0)
+[rank 0] [00:21:41] [kubric_long] step 000229/400 loss=0.186  (rank 0)
+[rank 0] [00:21:47] [kubric_long] step 000230/400 loss=0.550  (rank 0)
+[rank 0] [00:21:52] [kubric_long] step 000231/400 loss=0.228  (rank 0)
+[rank 0] [00:21:58] [kubric_long] step 000232/400 loss=0.159  (rank 0)
+[rank 0] [00:22:03] [kubric_long] step 000233/400 loss=0.438  (rank 0)
+[rank 0] [00:22:09] [kubric_long] step 000234/400 loss=0.095  (rank 0)
+[rank 0] [00:22:14] [kubric_long] step 000235/400 loss=0.155  (rank 0)
+[rank 0] [00:22:20] [kubric_long] step 000236/400 loss=0.499  (rank 0)
+[rank 0] [00:22:25] [kubric_long] step 000237/400 loss=1.085  (rank 0)
+[rank 0] [00:22:31] [kubric_long] step 000238/400 loss=0.497  (rank 0)
+[rank 0] [00:22:36] [kubric_long] step 000239/400 loss=0.440  (rank 0)
+[rank 0] [00:22:42] [kubric_long] step 000240/400 loss=0.412  (rank 0)
+[rank 0] [00:22:47] [kubric_long] step 000241/400 loss=0.278  (rank 0)
+[rank 0] [00:22:52] [kubric_long] step 000242/400 loss=0.107  (rank 0)
+[rank 0] [00:22:58] [kubric_long] step 000243/400 loss=0.196  (rank 0)
+[rank 0] [00:23:03] [kubric_long] step 000244/400 loss=0.097  (rank 0)
+[rank 0] [00:23:09] [kubric_long] step 000245/400 loss=0.485  (rank 0)
+[rank 0] [00:23:14] [kubric_long] step 000246/400 loss=0.133  (rank 0)
+[rank 0] [00:23:20] [kubric_long] step 000247/400 loss=0.121  (rank 0)
+[rank 0] [00:23:25] [kubric_long] step 000248/400 loss=0.224  (rank 0)
+[rank 0] [00:23:31] [kubric_long] step 000249/400 loss=0.465  (rank 0)
+[rank 0] [00:23:36] [kubric_long] step 000250/400 loss=0.199  (rank 0)
+[rank 0] [00:23:42] [kubric_long] step 000251/400 loss=0.582  (rank 0)
+[rank 0] [00:23:47] [kubric_long] step 000252/400 loss=0.133  (rank 0)
+[rank 0] [00:23:53] [kubric_long] step 000253/400 loss=0.081  (rank 0)
+[rank 0] [00:23:58] [kubric_long] step 000254/400 loss=0.784  (rank 0)
+[rank 0] [00:24:04] [kubric_long] step 000255/400 loss=0.353  (rank 0)
+[rank 0] [00:24:09] [kubric_long] step 000256/400 loss=2.069  (rank 0)
+[rank 0] [00:24:14] [kubric_long] step 000257/400 loss=0.077  (rank 0)
+[rank 0] [00:24:20] [kubric_long] step 000258/400 loss=0.208  (rank 0)
+[rank 0] [00:24:25] [kubric_long] step 000259/400 loss=0.384  (rank 0)
+[rank 0] [00:24:31] [kubric_long] step 000260/400 loss=0.224  (rank 0)
+[rank 0] [00:24:36] [kubric_long] step 000261/400 loss=0.269  (rank 0)
+[rank 0] [00:24:42] [kubric_long] step 000262/400 loss=0.753  (rank 0)
+[rank 0] [00:24:47] [kubric_long] step 000263/400 loss=0.571  (rank 0)
+[rank 0] [00:24:53] [kubric_long] step 000264/400 loss=0.548  (rank 0)
+[rank 0] [00:24:58] [kubric_long] step 000265/400 loss=0.156  (rank 0)
+[rank 0] [00:25:04] [kubric_long] step 000266/400 loss=0.744  (rank 0)
+[rank 0] [00:25:09] [kubric_long] step 000267/400 loss=0.342  (rank 0)
+[rank 0] [00:25:15] [kubric_long] step 000268/400 loss=0.298  (rank 0)
+[rank 0] [00:25:20] [kubric_long] step 000269/400 loss=0.631  (rank 0)
+[rank 0] [00:25:26] [kubric_long] step 000270/400 loss=1.120  (rank 0)
+[rank 0] [00:25:31] [kubric_long] step 000271/400 loss=1.846  (rank 0)
+[rank 0] [00:25:37] [kubric_long] step 000272/400 loss=0.328  (rank 0)
+[rank 0] [00:25:42] [kubric_long] step 000273/400 loss=0.878  (rank 0)
+[rank 0] [00:25:47] [kubric_long] step 000274/400 loss=0.911  (rank 0)
+[rank 0] [00:25:53] [kubric_long] step 000275/400 loss=0.436  (rank 0)
+[rank 0] [00:25:58] [kubric_long] step 000276/400 loss=0.205  (rank 0)
+[rank 0] [00:26:04] [kubric_long] step 000277/400 loss=0.277  (rank 0)
+[rank 0] [00:26:09] [kubric_long] step 000278/400 loss=0.186  (rank 0)
+[rank 0] [00:26:15] [kubric_long] step 000279/400 loss=1.408  (rank 0)
+[rank 0] [00:26:20] [kubric_long] step 000280/400 loss=0.316  (rank 0)
+[rank 0] [00:26:26] [kubric_long] step 000281/400 loss=0.399  (rank 0)
+[rank 0] [00:26:31] [kubric_long] step 000282/400 loss=0.338  (rank 0)
+[rank 0] [00:26:37] [kubric_long] step 000283/400 loss=0.170  (rank 0)
+[rank 0] [00:26:42] [kubric_long] step 000284/400 loss=0.359  (rank 0)
+[rank 0] [00:26:48] [kubric_long] step 000285/400 loss=1.645  (rank 0)
+[rank 0] [00:26:53] [kubric_long] step 000286/400 loss=0.101  (rank 0)
+[rank 0] [00:26:59] [kubric_long] step 000287/400 loss=0.359  (rank 0)
+[rank 0] [00:27:04] [kubric_long] step 000288/400 loss=0.166  (rank 0)
+[rank 0] [00:27:10] [kubric_long] step 000289/400 loss=0.658  (rank 0)
+[rank 0] [00:27:15] [kubric_long] step 000290/400 loss=0.386  (rank 0)
+[rank 0] [00:27:20] [kubric_long] step 000291/400 loss=1.021  (rank 0)
+[rank 0] [00:27:26] [kubric_long] step 000292/400 loss=0.362  (rank 0)
+[rank 0] [00:27:31] [kubric_long] step 000293/400 loss=0.447  (rank 0)
+[rank 0] [00:27:37] [kubric_long] step 000294/400 loss=0.462  (rank 0)
+[rank 0] [00:27:42] [kubric_long] step 000295/400 loss=0.291  (rank 0)
+[rank 0] [00:27:48] [kubric_long] step 000296/400 loss=0.618  (rank 0)
+[rank 0] [00:27:53] [kubric_long] step 000297/400 loss=0.157  (rank 0)
+[rank 0] [00:27:59] [kubric_long] step 000298/400 loss=0.225  (rank 0)
+[rank 0] [00:28:04] [kubric_long] step 000299/400 loss=0.835  (rank 0)
+[rank 0] [00:28:04] [kubric_long:v0] sample failure rate: 0.00% (0/300)
+[rank 0] [00:28:05] [kubric_long:v1] sample failure rate: 0.00% (0/300)
+[rank 0] [00:28:06] [kubric_short:v2] sample failure rate: 0.00% (0/300)
+[rank 0] [00:28:06] [kubric_short:v3] sample failure rate: 0.00% (0/300)
+[rank 0] [00:28:07] [robotrack15m_long:v4] sample failure rate: 0.00% (0/300)
+[rank 0] [00:28:08] [robotrack15m_long:v5] sample failure rate: 0.00% (0/300)
+[rank 0] [00:28:09] [robotrack15m_short:v6] sample failure rate: 0.00% (0/300)
+[rank 0] [00:28:09] [robotrack15m_short:v7] sample failure rate: 0.00% (0/300)
+[rank 0] [00:28:10] [kubric_long] step 000300/400 loss=0.550  (rank 0)
+[rank 0] [00:28:15] [kubric_long] step 000301/400 loss=0.071  (rank 0)
+[rank 0] [00:28:21] [kubric_long] step 000302/400 loss=1.189  (rank 0)
+[rank 0] [00:28:26] [kubric_long] step 000303/400 loss=0.436  (rank 0)
+[rank 0] [00:28:32] [kubric_long] step 000304/400 loss=0.215  (rank 0)
+[rank 0] [00:28:37] [kubric_long] step 000305/400 loss=0.464  (rank 0)
+[rank 0] [00:28:43] [kubric_long] step 000306/400 loss=0.753  (rank 0)
+[rank 0] [00:28:48] [kubric_long] step 000307/400 loss=0.218  (rank 0)
+[rank 0] [00:28:54] [kubric_long] step 000308/400 loss=0.072  (rank 0)
+[rank 0] [00:28:59] [kubric_long] step 000309/400 loss=0.355  (rank 0)
+[rank 0] [00:29:04] [kubric_long] step 000310/400 loss=0.426  (rank 0)
+[rank 0] [00:29:10] [kubric_long] step 000311/400 loss=0.196  (rank 0)
+[rank 0] [00:29:15] [kubric_long] step 000312/400 loss=0.668  (rank 0)
+[rank 0] [00:29:21] [kubric_long] step 000313/400 loss=1.181  (rank 0)
+[rank 0] [00:29:26] [kubric_long] step 000314/400 loss=0.478  (rank 0)
+[rank 0] [00:29:32] [kubric_long] step 000315/400 loss=1.356  (rank 0)
+[rank 0] [00:29:37] [kubric_long] step 000316/400 loss=0.085  (rank 0)
+[rank 0] [00:29:43] [kubric_long] step 000317/400 loss=0.400  (rank 0)
+[rank 0] [00:29:48] [kubric_long] step 000318/400 loss=0.806  (rank 0)
+[rank 0] [00:29:53] [kubric_long] step 000319/400 loss=0.109  (rank 0)
+[rank 0] [00:29:59] [kubric_long] step 000320/400 loss=0.123  (rank 0)
+[rank 0] [00:30:04] [kubric_long] step 000321/400 loss=0.936  (rank 0)
+[rank 0] [00:30:10] [kubric_long] step 000322/400 loss=0.199  (rank 0)
+[rank 0] [00:30:15] [kubric_long] step 000323/400 loss=0.304  (rank 0)
+[rank 0] [00:30:21] [kubric_long] step 000324/400 loss=0.295  (rank 0)
+[rank 0] [00:30:26] [kubric_long] step 000325/400 loss=0.642  (rank 0)
+[rank 0] [00:30:32] [kubric_long] step 000326/400 loss=0.246  (rank 0)
+[rank 0] [00:30:37] [kubric_long] step 000327/400 loss=0.096  (rank 0)
+[rank 0] [00:30:43] [kubric_long] step 000328/400 loss=0.271  (rank 0)
+[rank 0] [00:30:48] [kubric_long] step 000329/400 loss=0.409  (rank 0)
+[rank 0] [00:30:53] [kubric_long] step 000330/400 loss=0.151  (rank 0)
+[rank 0] [00:30:59] [kubric_long] step 000331/400 loss=1.044  (rank 0)
+[rank 0] [00:31:04] [kubric_long] step 000332/400 loss=0.162  (rank 0)
+[rank 0] [00:31:10] [kubric_long] step 000333/400 loss=0.087  (rank 0)
+[rank 0] [00:31:15] [kubric_long] step 000334/400 loss=0.384  (rank 0)
+[rank 0] [00:31:21] [kubric_long] step 000335/400 loss=0.166  (rank 0)
+[rank 0] [00:31:26] [kubric_long] step 000336/400 loss=0.165  (rank 0)
+[rank 0] [00:31:32] [kubric_long] step 000337/400 loss=0.088  (rank 0)
+[rank 0] [00:31:37] [kubric_long] step 000338/400 loss=0.553  (rank 0)
+[rank 0] [00:31:43] [kubric_long] step 000339/400 loss=0.514  (rank 0)
+[rank 0] [00:31:48] [kubric_long] step 000340/400 loss=0.162  (rank 0)
+[rank 0] [00:31:53] [kubric_long] step 000341/400 loss=0.222  (rank 0)
+[rank 0] [00:31:59] [kubric_long] step 000342/400 loss=0.399  (rank 0)
+[rank 0] [00:32:04] [kubric_long] step 000343/400 loss=0.339  (rank 0)
+[rank 0] [00:32:10] [kubric_long] step 000344/400 loss=0.839  (rank 0)
+[rank 0] [00:32:15] [kubric_long] step 000345/400 loss=0.649  (rank 0)
+[rank 0] [00:32:21] [kubric_long] step 000346/400 loss=0.331  (rank 0)
+[rank 0] [00:32:26] [kubric_long] step 000347/400 loss=0.626  (rank 0)
+[rank 0] [00:32:32] [kubric_long] step 000348/400 loss=0.209  (rank 0)
+[rank 0] [00:32:37] [kubric_long] step 000349/400 loss=0.301  (rank 0)
+[rank 0] [00:32:43] [kubric_long] step 000350/400 loss=0.315  (rank 0)
+[rank 0] [00:32:48] [kubric_long] step 000351/400 loss=0.151  (rank 0)
+[rank 0] [00:32:54] [kubric_long] step 000352/400 loss=0.282  (rank 0)
+[rank 0] [00:32:59] [kubric_long] step 000353/400 loss=0.341  (rank 0)
+[rank 0] [00:33:04] [kubric_long] step 000354/400 loss=0.119  (rank 0)
+[rank 0] [00:33:10] [kubric_long] step 000355/400 loss=0.302  (rank 0)
+[rank 0] [00:33:15] [kubric_long] step 000356/400 loss=2.053  (rank 0)
+[rank 0] [00:33:21] [kubric_long] step 000357/400 loss=0.217  (rank 0)
+[rank 0] [00:33:26] [kubric_long] step 000358/400 loss=0.168  (rank 0)
+[rank 0] [00:33:32] [kubric_long] step 000359/400 loss=0.295  (rank 0)
+[rank 0] [00:33:37] [kubric_long] step 000360/400 loss=0.193  (rank 0)
+[rank 0] [00:33:43] [kubric_long] step 000361/400 loss=0.296  (rank 0)
+[rank 0] [00:33:48] [kubric_long] step 000362/400 loss=0.568  (rank 0)
+[rank 0] [00:33:54] [kubric_long] step 000363/400 loss=0.347  (rank 0)
+[rank 0] [00:33:59] [kubric_long] step 000364/400 loss=0.442  (rank 0)
+[rank 0] [00:34:04] [kubric_long] step 000365/400 loss=0.644  (rank 0)
+[rank 0] [00:34:10] [kubric_long] step 000366/400 loss=0.658  (rank 0)
+[rank 0] [00:34:15] [kubric_long] step 000367/400 loss=5.900  (rank 0)
+[rank 0] [00:34:21] [kubric_long] step 000368/400 loss=0.190  (rank 0)
+[rank 0] [00:34:26] [kubric_long] step 000369/400 loss=0.247  (rank 0)
+[rank 0] [00:34:32] [kubric_long] step 000370/400 loss=0.148  (rank 0)
+[rank 0] [00:34:37] [kubric_long] step 000371/400 loss=0.179  (rank 0)
+[rank 0] [00:34:43] [kubric_long] step 000372/400 loss=0.125  (rank 0)
+[rank 0] [00:34:48] [kubric_long] step 000373/400 loss=0.414  (rank 0)
+[rank 0] [00:34:54] [kubric_long] step 000374/400 loss=0.154  (rank 0)
+[rank 0] [00:34:59] [kubric_long] step 000375/400 loss=0.484  (rank 0)
+[rank 0] [00:35:05] [kubric_long] step 000376/400 loss=0.162  (rank 0)
+[rank 0] [00:35:10] [kubric_long] step 000377/400 loss=0.911  (rank 0)
+[rank 0] [00:35:16] [kubric_long] step 000378/400 loss=0.265  (rank 0)
+[rank 0] [00:35:21] [kubric_long] step 000379/400 loss=0.542  (rank 0)
+[rank 0] [00:35:26] [kubric_long] step 000380/400 loss=0.227  (rank 0)
+[rank 0] [00:35:32] [kubric_long] step 000381/400 loss=0.725  (rank 0)
+[rank 0] [00:35:37] [kubric_long] step 000382/400 loss=0.574  (rank 0)
+[rank 0] [00:35:43] [kubric_long] step 000383/400 loss=1.369  (rank 0)
+[rank 0] [00:35:48] [kubric_long] step 000384/400 loss=0.442  (rank 0)
+[rank 0] [00:35:54] [kubric_long] step 000385/400 loss=0.116  (rank 0)
+[rank 0] [00:35:59] [kubric_long] step 000386/400 loss=0.972  (rank 0)
+[rank 0] [00:36:05] [kubric_long] step 000387/400 loss=0.847  (rank 0)
+[rank 0] [00:36:10] [kubric_long] step 000388/400 loss=0.216  (rank 0)
+[rank 0] [00:36:16] [kubric_long] step 000389/400 loss=0.299  (rank 0)
+[rank 0] [00:36:21] [kubric_long] step 000390/400 loss=0.574  (rank 0)
+[rank 0] [00:36:26] [kubric_long] step 000391/400 loss=0.179  (rank 0)
+[rank 0] [00:36:32] [kubric_long] step 000392/400 loss=0.573  (rank 0)
+[rank 0] [00:36:37] [kubric_long] step 000393/400 loss=0.354  (rank 0)
+[rank 0] [00:36:43] [kubric_long] step 000394/400 loss=0.512  (rank 0)
+[rank 0] [00:36:48] [kubric_long] step 000395/400 loss=0.040  (rank 0)
+[rank 0] [00:36:54] [kubric_long] step 000396/400 loss=0.214  (rank 0)
+[rank 0] [00:36:59] [kubric_long] step 000397/400 loss=4.597  (rank 0)
+[rank 0] [00:37:05] [kubric_long] step 000398/400 loss=0.440  (rank 0)
+[rank 0] [00:37:10] [kubric_long] step 000399/400 loss=0.323  (rank 0)
+[rank 0] [00:37:10] [kubric_long:v0] sample failure rate: 0.00% (0/400)
+[rank 0] [00:37:11] [kubric_long:v1] sample failure rate: 0.00% (0/400)
+[rank 0] [00:37:11] [kubric_short:v2] sample failure rate: 0.00% (0/400)
+[rank 0] [00:37:12] [kubric_short:v3] sample failure rate: 0.00% (0/400)
+[rank 0] [00:37:13] [robotrack15m_long:v4] sample failure rate: 0.00% (0/400)
+[rank 0] [00:37:13] [robotrack15m_long:v5] sample failure rate: 0.00% (0/400)
+[rank 0] [00:37:14] [robotrack15m_short:v6] sample failure rate: 0.00% (0/400)
+[rank 0] [00:37:15] [robotrack15m_short:v7] sample failure rate: 0.00% (0/400)
+[rank 0] [00:37:15] [kubric_long] step 000400/400 loss=0.377  (rank 0)
+[rank 0] [00:37:16] Saved checkpoint to runs/pilot_5050_400x8/checkpoints/step_000400.pth
+[rank 0] [00:37:16] Updated latest checkpoint alias: runs/pilot_5050_400x8/checkpoints/latest.pth -> step_000400.pth
+[rank 0] [00:37:16] Saved final model to runs/pilot_5050_400x8/checkpoints/final_model.pth
+[rank 0] [00:37:16] Training finished.
