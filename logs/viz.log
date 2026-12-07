@@ -1,0 +1,10 @@
+/usr/lib/python3/dist-packages/torch/functional.py:554: UserWarning: torch.meshgrid: in an upcoming release, it will be required to pass the indexing argument. (Triggered internally at ./aten/src/ATen/native/TensorShape.cpp:4314.)
+  return _VF.meshgrid(tensors, **kwargs)  # type: ignore[attr-defined]
+WARNING: skipping 42 Ego-Exo4D clips without video; scores are not comparable with the paper
+[1/5] 1_19824535: AJ 63.53  (18s)
+[2/5] 2d8646d63a7b6154_23804457_seg0132: AJ 71.41  (22s)
+[3/5] Fri_May_12_11_50_47_2023_recordings_MP4_exo: AJ 95.96  (24s)
+[4/5] Tue_Jun_6_00_03_27_2023_recordings_MP4_ego: AJ 49.46  (26s)
+[5/5] human_scale_bimanual_2026-05-02-17-04-50-723915: AJ 68.43  (28s)
+RoboTrack-Bench (5 clips, 21 points): AJ 69.76  <δavg 79.94  OA 91.21  -> /tmp/viz.json
+viz done ['1_19824535', '2d8646d63a7b6154_23804457_seg0132', 'Fri_May_12_11_50_47_2023_recordings_MP4_exo', 'Tue_Jun_6_00_03_27_2023_recordings_MP4_ego', 'human_scale_bimanual_2026-05-02-17-04-50-723915']
