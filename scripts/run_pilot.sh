@@ -33,6 +33,7 @@ pip install -U pip setuptools wheel
 pip install -e ".[train]"
 pip install -U "huggingface_hub[cli]"
 pip install -U brotli zstandard
+pip uninstall -y numpy || true; pip install --no-deps "opencv-python<4.11"  # Lambda torch/scipy need NumPy 1.x
 
 # 3. Data and start weights, pinned revisions
 hf download allenai/RoboTrack-15M --repo-type dataset \
